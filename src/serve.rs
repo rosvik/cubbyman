@@ -35,9 +35,9 @@ pub async fn serve(socket: bollard::Docker, config_arg: Input) {
 fn api_router(state: AppState) -> Router {
     let auth = middleware::from_fn_with_state(state.clone(), basic_authenticate);
     Router::new()
-        .layer(auth)
         .route("/", get(|| async { "Authenticated" }))
         .route("/reload", post(reload))
+        .layer(auth)
         .with_state(state)
 }
 
