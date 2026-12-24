@@ -35,7 +35,7 @@ pub trait ToPath {
 }
 impl ToPath for Input {
     fn to_path_buf(&self) -> PathBuf {
-        PathBuf::from(self.to_string())
+        self.path().to_path_buf()
     }
 }
 
@@ -44,6 +44,12 @@ mod tests {
     use super::*;
     use std::env::temp_dir;
     use std::fs::create_dir_all;
+
+    #[test]
+    fn test_input_to_path_buf() {
+        let input = Input::new("tests/example.toml").unwrap();
+        assert_eq!(input.to_path_buf(), PathBuf::from("tests/example.toml"));
+    }
 
     #[test]
     fn test_to_relative() {
