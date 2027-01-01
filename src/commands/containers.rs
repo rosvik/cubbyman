@@ -1,11 +1,11 @@
 use crate::{
-    config::ContainerConfig,
+    config::{ContainerConfig, size::parse_size},
     traits::{ToAbsolute, ToRelative, ToString},
     utils::*,
 };
 use bollard::{
     container::{CreateContainerOptions, ListContainersOptions, RemoveContainerOptions},
-    secret::{HostConfig, MountTypeEnum, PortBinding},
+    secret::{HostConfig, HostConfigLogConfig, MountTypeEnum, PortBinding},
 };
 use crossterm::style::Stylize;
 use std::{collections::HashMap, default::Default};
@@ -64,10 +64,26 @@ pub async fn run_container(socket: &bollard::Docker, config: ContainerConfig) {
             })
         });
 
+    let memory = config.memory.as_deref().and_then(|m| parse_size(m).ok());
+    let log_config = config.log_max_size.as_ref().map(|max_size| {
+        let mut options = HashMap::new();
+        options.insert("max-size".to_string(), max_size.clone());
+        if let Some(max_file) = config.log_max_file {
+            options.insert("max-file".to_string(), max_file.to_string());
+        }
+        HostConfigLogConfig {
+            typ: Some("json-file".to_string()),
+            config: Some(options),
+        }
+    });
     let host_config = HostConfig {
         network_mode: config.network,
         port_bindings: Some(port_bindings),
         mounts: Some(mounts),
+        // Disable swap so the container cannot exceed its memory limit.
+        memory,
+        memory_swap: memory,
+        log_config,
         ..Default::default()
     };
     let empty = HashMap::<(), ()>::new();

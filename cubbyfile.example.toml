@@ -35,6 +35,15 @@ ports = ["8602:8602"]
 # set up a custom bridge network.
 network = "cubby"
 
+# Memory limit for the container, e.g. `"256m"` or `"1g"`.
+# Supports `b`, `k`, `m` and `g` (powers of 1024).
+memory = "256m"
+
+# Rotate the container's log file once it reaches this size, keeping at most
+# `log_max_file` files. `log_max_file` requires `log_max_size`.
+log_max_size = "10m"
+log_max_file = 3
+
 # Several containers can be set up with the same config file.
 [[containers]]
 name = "hello"

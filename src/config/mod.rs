@@ -9,6 +9,7 @@ mod login;
 mod mount;
 mod port;
 mod secret;
+pub mod size;
 mod volume;
 
 #[derive(Serialize, Deserialize, Debug, Clone)]
@@ -64,6 +65,17 @@ pub struct ContainerConfig {
     /// The user to run the container as. Format is `user:group`.
     pub user: Option<String>,
 
+    /// Memory limit for the container, e.g. `"256m"` or `"1g"`.
+    /// Supports `b`, `k`, `m` and `g` (powers of 1024).
+    pub memory: Option<String>,
+
+    /// Maximum size of a container log file before it is rotated,
+    /// e.g. `"10m"`. Enables log rotation when set.
+    pub log_max_size: Option<String>,
+
+    /// Number of rotated container log files to keep. Requires `log_max_size`.
+    pub log_max_file: Option<u32>,
+
     /// The base directory to resolve paths relative to.
     #[serde(skip)]
     base_directory: Option<PathBuf>,
@@ -72,6 +84,9 @@ pub struct ContainerConfig {
 impl Config {
     pub fn from_str(config_str: &str) -> Result<Self, Box<dyn Error>> {
         let config: Config = toml::from_str(config_str)?;
+        for container in config.containers.iter() {
+            container.check()?;
+        }
         Ok(config)
     }
 
@@ -137,6 +152,34 @@ impl Config {
 }
 
 impl ContainerConfig {
+    /// Validates fields that are parsed later, when creating the container.
+    fn check(&self) -> Result<(), String> {
+        if let Some(memory) = &self.memory {
+            size::parse_size(memory)
+                .map_err(|e| format!("container {}: invalid memory: {e}", self.name))?;
+        }
+        match (&self.log_max_size, self.log_max_file) {
+            (Some(max_size), log_max_file) => {
+                size::parse_size(max_size)
+                    .map_err(|e| format!("container {}: invalid log_max_size: {e}", self.name))?;
+                if log_max_file == Some(0) {
+                    return Err(format!(
+                        "container {}: log_max_file must be at least 1",
+                        self.name
+                    ));
+                }
+            }
+            (None, Some(_)) => {
+                return Err(format!(
+                    "container {}: log_max_file requires log_max_size",
+                    self.name
+                ));
+            }
+            (None, None) => {}
+        }
+        Ok(())
+    }
+
     pub fn base_directory(&self) -> PathBuf {
         self.base_directory
             .clone()
@@ -165,6 +208,43 @@ mod tests {
             container_cubby.image,
             "cubby.no/rosvik/container-cubby:main"
         );
+    }
+
+    #[test]
+    fn test_parse_limits() {
+        let config = Config::from_str(
+            r#"
+[[containers]]
+name = "limited"
+image = "hello"
+memory = "256m"
+log_max_size = "10m"
+log_max_file = 3
+"#,
+        )
+        .unwrap();
+        let limited = &config.containers[0];
+        assert_eq!(limited.memory.as_deref(), Some("256m"));
+        assert_eq!(limited.log_max_size.as_deref(), Some("10m"));
+        assert_eq!(limited.log_max_file, Some(3));
+    }
+
+    #[test]
+    fn test_rejects_invalid_limits() {
+        let invalid = [
+            ("memory = \"lots\"", "invalid memory"),
+            ("log_max_size = \"10x\"", "invalid log_max_size"),
+            ("log_max_size = \"10m\"\nlog_max_file = 0", "at least 1"),
+            ("log_max_file = 3", "requires log_max_size"),
+        ];
+        for (fields, expected) in invalid {
+            let input = format!("[[containers]]\nname = \"app\"\nimage = \"hello\"\n{fields}\n");
+            let error = Config::from_str(&input).unwrap_err().to_string();
+            assert!(
+                error.contains(expected),
+                "expected {expected:?} for {fields:?}, got {error:?}"
+            );
+        }
     }
 
     #[tokio::test]

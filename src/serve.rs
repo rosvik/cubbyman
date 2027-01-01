@@ -60,7 +60,10 @@ async fn reload(
 
     let result = match query.name {
         Some(name) => commands::system::reload(&state.socket, &config, &name).await,
-        None => Ok(commands::system::reload_all(&state.socket, &config).await),
+        None => {
+            commands::system::reload_all(&state.socket, &config).await;
+            Ok(())
+        }
     };
 
     if let Err(e) = result {

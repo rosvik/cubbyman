@@ -43,6 +43,9 @@ ports = ["6379:6379"]
 network = "cubby"
 volumes = ["redis:/data"]
 secrets = ["REDIS_PASSWORD"]
+memory = "256m"
+log_max_size = "10m"
+log_max_file = 3
 ```
 
 Then apply the config:
@@ -88,6 +91,9 @@ If `[file]` is omitted, cubbyman looks for `cubbyfile.toml` in the current direc
 | `mounts` | array of strings | Bind mounts, formatted as `"host_path:container_path"`. Host paths are resolved relative to the directory of the config file. |
 | `volumes` | array of strings | Docker volumes, formatted as `"volume_name:container_path"`. |
 | `user` | string | User to run the container as, formatted as `"user:group"`. |
+| `memory` | string | Memory limit for the container, e.g. `"256m"` or `"1g"`. Supports `b`, `k`, `m` and `g` (powers of 1024). Swap is disabled for the container. |
+| `log_max_size` | string | Maximum size of the container's log file before it is rotated, e.g. `"10m"`. Enables log rotation when set. |
+| `log_max_file` | integer | Number of rotated log files to keep. Requires `log_max_size`. |
 
 ### `[[logins]]`
 
